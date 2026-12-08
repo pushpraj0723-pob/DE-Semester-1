@@ -316,3 +316,270 @@ void setup()
   lcd_1.print("Pushpraj M Singh");
 
   // Set the cursor to
+---
+
+## 🌡️ 7. TMP36 - Temperature Analog Read
+
+> **🎯 Objective:** Measure ambient temperature using a TMP36 analog temperature sensor and trigger an LED alert when the temperature exceeds `25°C`.
+
+### 🔌 Circuit Connections
+| Component Pin | Arduino Pin |
+| :--- | :--- |
+| TMP36 Left Pin (`+Vs`) | `5V` |
+| TMP36 Middle Pin (`Vout`) | Analog Pin `A0` |
+| TMP36 Right Pin (`GND`) | `GND` |
+| Alert LED Anode (`+`) | Digital Pin `7` (via `220Ω` resistor) |
+| Alert LED Cathode (`-`) | `GND` |
+
+### 💻 Code
+```cpp
+const int tempPin = A0;  // TMP36 middle pin
+const int ledPin = 7;    // LED connection
+
+void setup() {
+  Serial.begin(9600);
+  pinMode(ledPin, OUTPUT);
+}
+
+void loop() {
+  int reading = analogRead(tempPin);
+  float voltage = reading * (5.0 / 1024.0);
+  float temperatureC = (voltage - 0.5) * 100.0;
+  
+  Serial.print("Temperature: ");
+  Serial.print(temperatureC);
+  Serial.println(" C");
+  
+  if (temperatureC > 25.0) {
+    digitalWrite(ledPin, HIGH);
+  } else {
+    digitalWrite(ledPin, LOW);
+  }
+  
+  delay(1000);
+}
+```
+
+### 📊 Output
+The Serial Monitor prints the temperature in Celsius every second. If it rises above `25.0°C`, the LED on Pin `7` turns **ON**; otherwise, it stays **OFF**:
+```text
+Temperature: 24.41 C  --> [LED OFF]
+Temperature: 27.83 C  --> [LED ON]
+```
+
+---
+
+## 🟥 8. MAX7219 4-in-1 LED Dot Matrix
+
+> **🎯 Objective:** Study the internal architecture and daisy-chaining capability of the MAX7219 driver IC and interface a 4-in-1 (8x32) LED dot matrix with Arduino using SPI and the `MD_Parola` library.
+
+### 🔌 Circuit Connections
+| MAX7219 Pin | Arduino Pin |
+| :--- | :--- |
+| `VCC` | `5V` |
+| `GND` | `GND` |
+| `DIN` (Data In) | Digital Pin `11` (MOSI) |
+| `CS / LOAD` | Digital Pin `10` |
+| `CLK` (Clock) | Digital Pin `13` (SCK) |
+
+### 💻 Code
+```cpp
+#include <MD_Parola.h>
+#include <MD_MAX72xx.h>
+#include <SPI.h>
+
+#define HARDWARE_TYPE MD_MAX72XX::FC16_HW
+#define MAX_DEVICES 4
+#define CS_PIN 10
+
+MD_Parola myDisplay = MD_Parola(HARDWARE_TYPE, CS_PIN, MAX_DEVICES);
+
+void setup() {
+  myDisplay.begin();
+  myDisplay.setIntensity(5);
+  myDisplay.displayClear();
+  myDisplay.displayText("Hello World", PA_CENTER, 75, 0, PA_SCROLL_RIGHT, PA_SCROLL_RIGHT);
+}
+
+void loop() {
+  if (myDisplay.displayAnimate()) {
+    myDisplay.displayReset();
+  }
+}
+```
+
+### 📊 Output
+The 4-in-1 (8x32) LED dot matrix display animates `"Hello World"` scrolling across the matrix in a continuous loop.
+
+---
+
+## 🖥️ 9. 0.96 inch OLED Display
+
+> **🎯 Objective:** Interface a 0.96-inch monochrome I2C OLED display (SSD1306) with an Arduino UNO and display student details using `Adafruit_GFX` and `Adafruit_SSD1306`.
+
+### 🔌 Circuit Connections
+| OLED Pin | Arduino Pin |
+| :--- | :--- |
+| `VCC` | `5V` (or `3.3V` depending on module) |
+| `GND` | `GND` |
+| `SCL` | Analog Pin `A5` (SCL) |
+| `SDA` | Analog Pin `A4` (SDA) |
+
+### 💻 Code
+```cpp
+#include <Wire.h>
+#include <Adafruit_GFX.h>
+#include <Adafruit_SSD1306.h>
+
+#define SCREEN_WIDTH 128
+#define SCREEN_HEIGHT 64
+#define OLED_RESET -1
+#define SCREEN_ADDRESS 0x3C
+
+Adafruit_SSD1306 display(SCREEN_WIDTH, SCREEN_HEIGHT, &Wire, OLED_RESET);
+
+void setup() {
+  Serial.begin(9600);
+  if (!display.begin(SSD1306_SWITCHCAPVCC, SCREEN_ADDRESS)) {
+    Serial.println(F("SSD1306 allocation failed"));
+    for (;;);
+  }
+
+  display.clearDisplay();
+  display.setTextSize(1);
+  display.setTextColor(SSD1306_WHITE);
+
+  display.setCursor(0, 8);
+  display.println("Name: Pushpraj Singh");
+
+  display.setCursor(0, 28);
+  display.println("Roll No. : 46");
+
+  display.setCursor(0, 48);
+  display.println("Class : FY B.Tech AI");
+
+  display.display();
+}
+
+void loop() {
+}
+```
+
+### 📊 Output
+The 128x64 OLED screen renders the text lines cleanly:
+```text
+Name: Pushpraj Singh
+Roll No. : 46
+Class : FY B.Tech AI
+```
+
+---
+
+## 🧭 10. MPU6050 Accel-Gyro to Display X, Y, and Z
+
+> **🎯 Objective:** Interface the MPU6050 6-axis Inertial Measurement Unit (IMU) sensor with an Arduino UNO over I2C and display real-time X, Y, and Z accelerometer and gyroscope values on the Serial Monitor.
+
+### 🔌 Circuit Connections
+| MPU6050 Pin | Arduino Pin |
+| :--- | :--- |
+| `VCC` | `5V` (or `3.3V`) |
+| `GND` | `GND` |
+| `SCL` | Analog Pin `A5` (SCL) |
+| `SDA` | Analog Pin `A4` (SDA) |
+
+### 💻 Code
+```cpp
+#include <Wire.h>
+
+constexpr uint8_t MPU_ADDR = 0x68;
+constexpr float ACCEL_SCALE = 9.80665f / 16384.0f;
+constexpr float GYRO_SCALE = 1.0f / 131.0f;
+
+void writeReg(uint8_t reg, uint8_t val) {
+  Wire.beginTransmission(MPU_ADDR);
+  Wire.write(reg);
+  Wire.write(val);
+  Wire.endTransmission(true);
+}
+
+void setup() {
+  Serial.begin(115200);
+  Wire.begin();
+  writeReg(0x6B, 0x00); // Wake up MPU6050
+  writeReg(0x1C, 0x00); // Configure accelerometer (+/-2g)
+  writeReg(0x1B, 0x00); // Configure gyroscope (+/-250 deg/s)
+}
+
+void loop() {
+  Wire.beginTransmission(MPU_ADDR);
+  Wire.write(0x3B);
+  Wire.endTransmission(false);
+  Wire.requestFrom(MPU_ADDR, static_cast<uint8_t>(14), static_cast<uint8_t>(true));
+
+  if (Wire.available() == 14) {
+    int16_t ax = (Wire.read() << 8) | Wire.read();
+    int16_t ay = (Wire.read() << 8) | Wire.read();
+    int16_t az = (Wire.read() << 8) | Wire.read();
+    Wire.read(); Wire.read(); // Skip temperature registers
+    int16_t gx = (Wire.read() << 8) | Wire.read();
+    int16_t gy = (Wire.read() << 8) | Wire.read();
+    int16_t gz = (Wire.read() << 8) | Wire.read();
+
+    Serial.print(F("Acc [m/s^2]: "));
+    Serial.print(ax * ACCEL_SCALE, 2); Serial.print(F(", "));
+    Serial.print(ay * ACCEL_SCALE, 2); Serial.print(F(", "));
+    Serial.print(az * ACCEL_SCALE, 2);
+
+    Serial.print(F(" | Gyro [deg/s]: "));
+    Serial.print(gx * GYRO_SCALE, 2); Serial.print(F(", "));
+    Serial.print(gy * GYRO_SCALE, 2); Serial.println(gz * GYRO_SCALE, 2);
+  }
+  delay(100);
+}
+```
+
+### 📊 Output
+The Serial Monitor (at `115200` baud) prints real-time X, Y, and Z acceleration and gyroscope readings every `100 ms`:
+```text
+Acc [m/s^2]: 0.12, -0.05, 9.81 | Gyro [deg/s]: 0.45, -0.12, 0.03
+```
+
+---
+
+## 📶 11. LED Blinking using ESP32
+
+> **🎯 Objective:** Study the architecture, pinout, and 3.3V logic specifications of the ESP32 development board and blink the onboard LED connected to `GPIO 2 (D2)` at 1-second intervals.
+
+### 🔌 Circuit Connections
+| Component | ESP32 Pin | Notes |
+| :--- | :--- | :--- |
+| Onboard LED | `GPIO2` (`D2`) | Internally wired on most ESP32 DevKit boards (no external wiring needed) |
+
+### 💻 Code
+```cpp
+#define ONBOARD_LED 2
+
+void setup() {
+  pinMode(ONBOARD_LED, OUTPUT);
+}
+
+void loop() {
+  digitalWrite(ONBOARD_LED, HIGH);
+  delay(1000);
+  digitalWrite(ONBOARD_LED, LOW);
+  delay(1000);
+}
+```
+
+### 📊 Output
+The onboard LED on `GPIO2` (`D2`) of the ESP32 blinks **ON** for 1 second and **OFF** for 1 second continuously.
+
+---
+
+<div align="center">
+
+Made with ⚡ by **Pushpraj Mithilesh Singh** (Roll No. 46)  
+*School of Artificial Intelligence, MIT-ADT University*
+
+</div>
+
